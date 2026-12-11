@@ -91,152 +91,204 @@ if __name__ == '__main__':
     print(json.dumps(dict(interval=[str(n-1), str(n-1)])))
 ```
 
-## Uniform cutoff supplement
+## Individual testing is optimal through 43/16
 
-For exactly d positives among n samples, with 0 < d < n, every adaptive algorithm needs at least n−1 tests in the worst case whenever 25n < 67d. Testing n−1 singleton samples attains the bound. In particular the inclusive rational cutoff c = 8/3 exceeds the catalog's target of 21/8. The endpoint n/d = 67/25 and the full conjectured cutoff of 3 remain outside this result. This is a computer-assisted consequence of published theorems. Priority is unverified. [Problem](https://lefttosolve.com/biology/p/group-testing-hu-hwang-wang-cutoff)
+Suppose exactly d of n items are positive, with 0 < d < n. Each adaptive query tests any subset and returns whether it contains a positive. Write M(d,n) for the minimum worst-case number of queries needed to identify every positive. Whenever 16n ≤ 43d, we obtain M(d,n) = n−1. This includes M(25,67) = 66 and the boundary case M(16,43) = 42. The conjectured cutoff is 3. [Problem](https://lefttosolve.com/biology/p/group-testing-hu-hwang-wang-cutoff)
 
-### Proof and replay
+Testing n−1 items individually always suffices since the known count determines the last item. For d ≥ 193 the matching lower bound throughout this range is the theorem of Leu, Lin and Weng. The computation below supplies the remaining 31,176 integer pairs with 1 ≤ d ≤ 192. Riccio and Colbourn previously reported computing the all-d cutoff 251/95. Priority for the inclusive 43/16 result is unverified. [Leu, Lin and Weng](https://scholars.ncu.edu.tw/zh/publications/note-on-a-conjecture-for-group-testing/) · [Riccio and Colbourn, p. 673](https://doi.org/10.11650/twjm/1500407300)
 
-For d ≥ 193, the theorem of Leu, Lin and Weng applies whenever 16n ≤ 43d. The strict 67/25 range lies inside it since 67·16 < 43·25. For 1 ≤ d ≤ 192 the standalone verifier checks all 31,028 integer pairs d < n with 25n < 67d. Here are the two lower bounds used in the finite calculation. [Leu, Lin and Weng, original result](https://scholars.ncu.edu.tw/zh/publications/note-on-a-conjecture-for-group-testing/) · [Leu 2008, pp. 562–563 and Lemma 2.7](https://doi.org/10.1017/S1446181108000175)
+### How the finite certificate works
 
-1. Write M(d,n) for the minimum worst-case test count. A singleton first test leaves M(d,n−1) or M(d−1,n−1) tests in the two branches. Both are possible for 0 < d < n. For a first pool of size at least two, Lemma 2.7 of Leu's paper bounds the remaining minimax cost *conditional on a positive answer* below by 1 + M(d−1,n−1). Adding the first test gives a lower bound of 2 + M(d−1,n−1) for this choice. Taking the minimum over the two types of first test therefore gives a valid lower bound. Empty and constant-answer tests can always be discarded. Cases with d=0 or d=n cost zero.
-2. A decision tree with h tests remaining can distinguish at most 2^h consistent positive sets. Consider its first t levels. Every resulting branch must have at most 2^(h−t) consistent sets. Enumerate the possible first pools and check both outcomes, allowing subsequent pools to depend on previous answers. If every possible choice fails on at least one outcome, depth h is impossible. Feasibility of this relaxed leaf-count test makes no claim that the rest of a tree exists. Early-ending branches may be padded with constant tests.
+1. A binary tree of height h can distinguish at most 2^h possibilities. After a first query of size k, there are C(n−k,d) possible positive sets on its negative branch and C(n,d)−C(n−k,d) on its positive branch. Minimize the larger branch over k to obtain an initial lower bound.
+2. A singleton first query costs at least 1 + max(M(d,n−1), M(d−1,n−1)). For any larger first query, Lemma 2.7 of Leu gives a lower bound of 1 + M(d−1,n−1) on the remaining cost after a positive answer. Add the first query and take the minimum of the two bounds. A useless query can be discarded. Applying this inequality in increasing order of n propagates lower bounds to larger instances. [Leu, Lemma 2.7](https://doi.org/10.1017/S1446181108000175)
+3. For each listed step, try every query through the specified number of levels. Negative tests remove their items. Each previous positive test must contain a positive among its remaining members. Inclusion–exclusion gives the exact number of compatible d-subsets. A test only needs one representative for each choice of how many items it takes from every class of items with identical previous memberships. For a fixed choice from all other classes, increasing the count from the last class can only decrease the negative-branch count and increase the positive-branch count. This justifies both shortcuts in the inner loop.
+4. A positive test with just one available member forces that item to be positive. Give these forced statuses to the algorithm for free and discard the constraints they satisfy. Queries containing a fixed positive can be answered immediately. If r positives remain among s available items and all constraints are satisfied, the residual cost is at least the previously certified M(r,s) lower bound. Otherwise, restrict to the subfamily with a positive in the intersection of all remaining positive tests. If that intersection is a singleton, fixing it gives the lower bound M(r−1,s−1). If it has at least two items, Lemma 2.7 gives 1 + M(r−1,s−1). Every member of this subfamily is consistent with the history.
+5. A branch is impossible at the given height if it exceeds the leaf capacity or a residual lower bound exceeds its remaining tests. All choices at a node must fail on at least one outcome to certify an obstruction. An unresolved branch is treated as potentially feasible. Each of the 197 listed steps is checked against the preceding table before any new bound is inserted. The last loop explicitly checks n−1 for every finite pair, including equality in 16n ≤ 43d.
 
-The verifier uses ordinary binomial coefficients for the first split. With a history of tests, a negative answer removes the entire pool from the available items. For each prior positive answer at least one member of that pool must be in the positive set. Inclusion–exclusion counts the surviving d-subsets exactly. Permuting items with identical previous test memberships preserves this count and all future decisions. Enumerating every number of members to take from each such class thus represents every possible next query. Within one class the representative pools are nested, so their negative-answer counts can only decrease. Binary search skips only choices already too large on the negative branch, and the loop stops when the positive branch exceeds capacity.
-
-Starting from elementary first-split capacities, the program propagates lower bounds through the two kinds of first test. When needed it uses depths two through eight of the relaxed leaf-count test. The optional cutoff on when to try this expensive step can only discard opportunities to improve a lower bound. Every reported finite case excludes a full tree of depth n−2. A separate implementation using counts of test-membership classes instead of labelled representatives independently excluded depth n−2 on all 31,028 cases in the stated range. Against full enumeration of all labelled pools on 2–7 samples, all 355 small comparisons agreed, including 138 infeasible prefixes.
-
-The numerical target c > 21/8 is already covered by prior literature. Riccio and Colbourn explicitly report their all-d calculation for 251/95 in the closing discussion. The present finite certificate reaches beyond that quoted value and supplies replay code. Lean 4.33.1 separately checked the elementary leaf-count bound on actual finite-set decision trees, the resulting first-pool capacity inequalities, and the arithmetic that combines the finite and large-d results. The large-d theorem, Lemma 2.7, and the connection of the entire Python calculation to the minimax theorem remain outside that Lean verification. [Riccio and Colbourn, p. 673](https://doi.org/10.11650/twjm/1500407300)
-
-Run `python3 verify_cutoff.py` for the standalone verifier. The verifier uses only the Python standard library.
+Save the following block as `verify_boundary.py` and run `python3 verify_boundary.py`. It needs only the standard library. A separate implementation used labelled item masks and removed redundant positive constraints to generate and check the bounds. The full proof uses the Python certificate and the published results.
 
 ```python
-"""Standalone replay of the strict 67/25 cutoff, using actual labelled pool masks."""
+"""Verify conditional lower bounds for adaptive noiseless group testing."""
 from functools import lru_cache
-from itertools import combinations, product
+from itertools import product
 from math import comb
 
 
-@lru_cache(maxsize=200000)
-def choices(available, d):
-    return comb(available, d) if available >= d else 0
+def hypotheses(n, d):
+    return comb(n, d) if 0 <= d <= n else 0
 
 
-def ceiling_log(number):
-    return (number-1).bit_length()
-
-
-def base_table():
-    bounds = {}
-    for n in range(2,517):
-        for d in range(1,min(192,n-1)+1):
-            total = choices(n,d)
-            # Enumerate sizes until the positive branch dominates. All larger
-            # sizes then have a larger or equal worst branch.
+def elementary():
+    table = {}
+    for n in range(2, 517):
+        for d in range(1, min(n, 193)):
+            total = comb(n, d)
+            # The larger first branch is minimized where negative counts
+            # cross half the total. Include empty and uninformative pools.
             best = total
-            for k in range(1,n+1):
-                neg = choices(n-k,d)
-                pos = total-neg
-                best = min(best,max(neg,pos))
-                if pos>=neg:
+            for size in range(n+1):
+                negative = hypotheses(n-size, d)
+                best = min(best, max(negative, total-negative))
+                if 2*negative <= total:
                     break
-            prev = bounds.get((d,n-1),0)
-            fewer = bounds.get((d-1,n-1),0)
-            bounds[d,n] = max(1+ceiling_log(best),min(1+max(prev,fewer),2+fewer))
-    return bounds
+            table[d,n] = 1+(best-1).bit_length()
+    return table
 
 
-def prefixes(mask):
-    options = [0]
-    while mask:
-        low = mask & -mask
-        options.append(options[-1]|low)
-        mask ^= low
-    return options
+def propagate(table, first=2):
+    for n in range(first, 517):
+        for d in range(1, min(n, 193)):
+            a = table.get((d,n-1), 0)
+            b = table.get((d-1,n-1), 0)
+            table[d,n] = max(table[d,n], min(1+max(a,b), 2+b))
 
 
-def balanced_prefix(n,d,depth,height):
-    all_items = (1<<n)-1
-    @lru_cache(maxsize=8192)
-    def count(available, positive_tests):
-        # Exclude configurations missing any prior positive pool.
-        total = choices(available.bit_count(),d)
-        for j in range(1,len(positive_tests)+1):
-            for subset in combinations(positive_tests,j):
-                rest = available
-                for pool in subset:
-                    rest &= ~pool
-                term = choices(rest.bit_count(),d)
-                total += term if j%2==0 else -term
-        return total
+def rejects(table, d, n, height, depth):
+    # cells[mask] is the number of available items belonging to exactly
+    # those earlier positive queries. Items in negative queries are removed.
+    @lru_cache(maxsize=10000)
+    def count(cells):
+        result = 0
+        for missed in range(len(cells)):
+            available = sum(size for mask,size in enumerate(cells) if not mask & missed)
+            term = hypotheses(available, d)
+            result += -term if missed.bit_count()%2 else term
+        return result
 
-    def possible(available, positive, remaining, h):
-        total = count(available,positive)
-        if total>1<<h:
+    def conditional_lower(cells):
+        nitems = sum(cells)
+        nt = len(cells).bit_length()-1
+        forced = set()
+        # A positive query with only one available member forces that item.
+        for j in range(nt):
+            parts = [m for m,size in enumerate(cells) if size and m & (1<<j)]
+            if len(parts)==1 and cells[parts[0]]==1:
+                forced.add(parts[0])
+        remaining = (1<<nt)-1
+        for mask in forced:
+            remaining &= ~mask
+        need, free = d-len(forced), nitems-len(forced)
+        if not 0 < need < free:
+            return 0
+        if not remaining:
+            return table.get((need,free), 0)
+        # Requiring a positive in the intersection restricts to a subfamily.
+        common = sum(size for m,size in enumerate(cells)
+                     if m not in forced and (m & remaining)==remaining)
+        if common:
+            return table.get((need-1,free-1), 0) + int(common>=2)
+        return 0
+
+    def impossible(cells, h, levels):
+        total = count(cells)
+        if total<=1:
             return False
-        if remaining==0 or total<=1<<(h-remaining):
+        if total>1<<h or conditional_lower(cells)>h:
             return True
-        limit=1<<(h-1)
-        cells=[available] if available else []
-        for pool in positive:
-            cells=[part for old in cells for part in (old&pool,old&~pool) if part]
-        cells.sort(key=int.bit_count)
-        options=[prefixes(c) for c in cells]
-        # Fix counts from all cells except the largest. Its nested choices
-        # monotonically increase the number of positive answers.
-        for pieces in product(*options[:-1]):
-            initial=sum(pieces)
-            largest=options[-1]
-            lo,hi=0,len(largest)-1
+        if not levels or total<=1<<(h-levels):
+            return False
+        large = max(range(len(cells)), key=cells.__getitem__)
+        rest = [i for i,x in enumerate(cells) if x and i!=large]
+        cap = 1<<(h-1)
+        for counts in product(*(range(cells[i]+1) for i in rest)):
+            left = list(cells)
+            for i,x in zip(rest,counts):
+                left[i]-=x
+            def avoiding(k):
+                left[large]=cells[large]-k
+                return count(tuple(left))
+            lo, hi = 0, cells[large]
             while lo<hi:
                 mid=(lo+hi)//2
-                if count(available & ~(initial|largest[mid]),positive)>limit:
+                if avoiding(mid)>cap:
                     lo=mid+1
                 else:
                     hi=mid
-            for last in largest[lo:]:
-                pool=initial|last
-                rest=available & ~pool
-                no=count(rest,positive)
-                if total-no>limit:
+            for k in range(lo,cells[large]+1):
+                no=avoiding(k)
+                if total-no>cap:
                     break
-                if no>limit:
+                if no>cap or impossible(tuple(left),h-1,levels-1):
                     continue
-                if possible(rest,positive,remaining-1,h-1) and possible(
-                    available,positive+(pool,),remaining-1,h-1):
-                    return True
-        return False
+                taken=tuple(a-b for a,b in zip(cells,left))
+                if not impossible(tuple(left)+taken,h-1,levels-1):
+                    return False
+        return True
+    return impossible((n,),height,depth)
 
-    return possible(all_items,(),depth,height)
 
+# Each row lists d, n, excluded height, and prefix depth.
+ANCHORS = [
+    (7, 27, 20, 2), (8, 33, 24, 2), (9, 36, 27, 4), (10, 40, 30, 2),
+    (11, 43, 33, 3), (11, 44, 33, 2), (12, 47, 36, 2), (13, 50, 39, 3),
+    (13, 53, 40, 2), (14, 56, 43, 4), (14, 57, 43, 2), (15, 60, 46, 2),
+    (16, 63, 49, 4), (16, 64, 49, 2), (17, 67, 52, 2), (17, 69, 53, 4),
+    (19, 73, 58, 5), (20, 74, 60, 2), (21, 75, 62, 3), (22, 76, 64, 3),
+    (23, 77, 66, 3), (18, 71, 55, 2), (18, 73, 56, 2), (19, 76, 59, 2),
+    (20, 79, 62, 5), (21, 80, 64, 2), (22, 81, 66, 2), (23, 82, 68, 2),
+    (24, 83, 70, 3), (25, 84, 72, 3), (26, 85, 74, 3), (19, 77, 59, 2),
+    (20, 80, 62, 2), (21, 83, 65, 2), (22, 86, 68, 5), (22, 87, 68, 2),
+    (22, 89, 69, 3), (24, 93, 74, 5), (23, 93, 72, 2), (24, 96, 75, 2),
+    (25, 99, 78, 5), (25, 100, 78, 2), (26, 103, 81, 2), (27, 106, 84, 5),
+    (27, 107, 84, 2), (26, 106, 82, 2), (25, 105, 80, 3), (24, 104, 78, 5),
+    (19, 97, 66, 2), (27, 109, 85, 2), (28, 112, 88, 5), (28, 113, 88, 2),
+    (27, 112, 86, 2), (26, 111, 84, 3), (23, 107, 77, 2), (29, 116, 91, 2),
+    (30, 119, 94, 4), (31, 122, 97, 5), (32, 123, 99, 2), (33, 124, 101, 2),
+    (34, 125, 103, 3), (35, 126, 105, 3), (36, 127, 107, 3), (37, 128, 109, 3),
+    (30, 120, 94, 2), (31, 123, 97, 2), (31, 125, 98, 3), (33, 129, 103, 5),
+    (34, 130, 105, 2), (35, 131, 107, 2), (36, 132, 109, 2), (37, 133, 111, 3),
+    (38, 134, 113, 3), (39, 135, 115, 3), (40, 136, 117, 3), (32, 127, 100, 2),
+    (32, 129, 101, 2), (33, 132, 104, 2), (34, 135, 107, 5), (34, 136, 107, 2),
+    (35, 139, 110, 2), (36, 142, 113, 5), (36, 143, 113, 2), (35, 142, 111, 2),
+    (34, 141, 109, 2), (33, 140, 107, 3), (36, 145, 114, 2), (37, 148, 117, 5),
+    (37, 149, 117, 2), (36, 148, 115, 2), (35, 147, 113, 2), (34, 146, 111, 3),
+    (31, 142, 104, 3), (38, 152, 120, 2), (39, 155, 123, 4), (40, 158, 126, 5),
+    (41, 159, 128, 2), (42, 160, 130, 2), (43, 161, 132, 2), (44, 162, 134, 3),
+    (45, 163, 136, 3), (46, 164, 138, 3), (47, 165, 140, 3), (39, 156, 123, 2),
+    (40, 159, 126, 2), (40, 161, 127, 3), (42, 165, 132, 5), (41, 165, 130, 2),
+    (42, 168, 133, 2), (43, 171, 136, 5), (43, 172, 136, 2), (44, 175, 139, 2),
+    (44, 177, 140, 5), (45, 179, 142, 2), (44, 178, 140, 2), (43, 177, 138, 2),
+    (42, 176, 136, 2), (41, 175, 134, 3), (38, 171, 127, 2), (35, 167, 120, 3),
+    (45, 181, 143, 2), (46, 184, 146, 4), (47, 187, 149, 5), (48, 188, 151, 2),
+    (49, 189, 153, 2), (50, 190, 155, 2), (51, 191, 157, 2), (52, 192, 159, 3),
+    (53, 193, 161, 3), (54, 194, 163, 3), (55, 195, 165, 3), (46, 185, 146, 2),
+    (47, 188, 149, 2), (48, 191, 152, 2), (49, 194, 155, 5), (49, 195, 155, 2),
+    (49, 197, 156, 2), (50, 200, 159, 5), (50, 201, 159, 2), (51, 204, 162, 2),
+    (52, 207, 165, 4), (52, 208, 165, 2), (53, 211, 168, 2), (53, 213, 169, 4),
+    (55, 217, 174, 5), (54, 217, 172, 2), (55, 220, 175, 2), (56, 223, 178, 5),
+    (56, 224, 178, 2), (57, 227, 181, 2), (57, 229, 182, 5), (58, 231, 184, 2),
+    (58, 233, 185, 2), (59, 236, 188, 3), (59, 237, 188, 2), (60, 240, 191, 2),
+    (61, 243, 194, 3), (62, 247, 197, 2), (62, 249, 198, 4), (63, 252, 201, 5),
+    (63, 253, 201, 2), (64, 256, 204, 2), (65, 259, 207, 4), (65, 260, 207, 2),
+    (66, 263, 210, 2), (66, 265, 211, 4), (67, 269, 214, 2), (68, 272, 217, 3),
+    (69, 276, 220, 2), (70, 279, 223, 3), (71, 283, 226, 2), (71, 285, 227, 2),
+    (72, 288, 230, 3), (73, 292, 233, 2), (74, 295, 236, 3), (75, 299, 239, 2),
+    (75, 301, 240, 4), (76, 305, 243, 2), (77, 308, 246, 2), (79, 315, 252, 2),
+    (80, 321, 256, 2), (81, 324, 259, 3), (82, 328, 262, 2), (83, 331, 265, 2),
+    (84, 337, 269, 2), (86, 344, 275, 2), (88, 351, 281, 2), (90, 360, 288, 2),
+    (92, 367, 294, 2), (93, 373, 298, 2), (29, 115, 91, 6), (32, 139, 105, 6),
+    (27, 132, 93, 6), (38, 151, 120, 6), (45, 180, 143, 6), (27, 108, 85, 7),
+    (36, 144, 114, 7),
+]
 
-def run():
-    base=base_table()
-    @lru_cache(maxsize=None)
-    def ruled_out(d,n,h):
-        if base.get((d,n),0)>h:
-            return True
-        if not 0<d<n or h>=n-1:
-            return False
-        if ruled_out(d-1,n-1,h-2) and (ruled_out(d,n-1,h-1) or ruled_out(d-1,n-1,h-1)):
-            return True
-        if h>=2 and choices(n,d)>1<<(h-1):
-            # Try cheap checks before deeper ones. Failure of any necessary
-            # information-capacity condition eliminates the whole tree.
-            for depth in range(2,min(h,8)+1):
-                if not balanced_prefix(n,d,depth,h):
-                    return True
-        return False
+def verify():
+    table=elementary()
+    propagate(table)
+    for d,n,h,depth in ANCHORS:
+        if table[d,n] <= h:
+            if not rejects(table,d,n,h,depth):
+                raise ValueError(f"Unverified step {(d,n,h,depth)}")
+            table[d,n]=h+1
+            propagate(table,n+1)
     checked=0
     for d in range(1,193):
-        for n in range(d+1,(67*d-1)//25+1):
-            if not ruled_out(d,n,n-2):
-                raise AssertionError((d,n))
+        for n in range(d+1,43*d//16+1):
+            if table[d,n]!=n-1:
+                raise ValueError(f"Unverified case {(d,n,table[d,n])}")
             checked+=1
-    print(f'Every one of {checked} finite cases with 25*n < 67*d excludes depth n-2.')
-    assert checked==31028
-    assert 67*16 < 43*25
+    print(f"Verified {checked} finite cases, including M(25,67) = {table[25,67]}.")
+    print(f"Checked the inclusive 43/16 cutoff through d=192 using {len(ANCHORS)} listed steps.")
 
-if __name__=='__main__':
-    run()
+if __name__=="__main__":
+    verify()
 ```
