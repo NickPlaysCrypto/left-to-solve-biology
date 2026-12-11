@@ -1,4 +1,8 @@
-# Exact worst-case test counts for five adaptive pooled-testing instances
+# Individual testing is minimax through the inclusive ratio 269/100
+
+With exactly d positives among n items, 0 < d < n, identifying the positives takes n−1 tests in the worst case whenever 100n ≤ 269d. The 43/16 proof below supplies the starting certificate. The final section extends it to 269/100. The full Hu–Hwang–Wang conjecture extends to 3. Priority is unverified.
+
+## Exact worst-case counts for five small instances
 
 There are n samples and exactly d positives. A pooled test returns one bit indicating whether its pool contains any positive. Each successive pool may depend on previous answers. The goal is to identify all positive samples with the fewest tests in the worst case. [Left to Solve contract](https://lefttosolve.com/biology/p/group-testing-hu-hwang-wang-cutoff) · [Hu–Hwang–Wang conjecture and definitions](https://arxiv.org/pdf/2012.02630)
 
@@ -291,4 +295,90 @@ def verify():
 
 if __name__=="__main__":
     verify()
+```
+
+## Inclusive cutoff of 2.69
+
+Write n(d) = floor(269d/100). For 1 ≤ d ≤ 229 the following script checks M(d,n)=n−1 for all 44,393 pairs d < n ≤ n(d). It replays the previous certificate and 42 additional decision-tree obstructions. The last one rules out height 104 with 33 positives among 131 items. Propagating that bound gives M(58,156)=155. The labelled-item search and the separate membership-count verifier both exclude that height.
+
+For larger d, define W(d,n,q) = 4^q C(n−q,d−q). The finite Hu–Hwang–Wang inequality bounds M(d,n) below by the smaller of n−1 and 2q + ceil(log2 C(n−q,d−q)), for 0 < q ≤ d < n. Thus 4W(d,n,q) > 2^n suffices. The strict comparison accounts for the ceiling. [Theorem 1.1 in Riccio and Colbourn](https://doi.org/10.11650/twjm/1500407300)
+
+For each integer d from 230 through 729, take n=n(d) and q=floor((4d−n)/3). All 500 strict comparisons pass with exact integers. The block (d,n,q)=(500,1345,218) separately satisfies W ≥ 2^1345. Vandermonde’s identity gives W(d+500,n+1345,q+218) ≥ W(d,n,q) W(500,1345,218). To see this, count just the choices taking d−q elements from the first block and 282 elements from the second. Since n(d+500)=n(d)+1345, the strict inequality persists on each of the 500 residue classes. Individual optimality at n(d) implies individual optimality for every smaller n>d by Lemma 2.3 of Leu. [Leu, Lemma 2.3](https://doi.org/10.1017/S1446181108000175)
+
+Save the preceding 43/16 verifier as `verify_boundary.py`. Save the block below as `submit269.py` in the same folder and run `python3 submit269.py`. It checks both certificates and the large-d reduction. The full argument is computer-assisted.
+
+```python
+"""Run beside verify_boundary.py from the preceding proof."""
+from math import comb
+import verify_boundary as earlier
+
+
+def endpoint(d):
+    return 269*d//100
+
+
+def weight(d,n,q):
+    return 4**q*comb(n-q,d-q)
+
+
+def close_table(table, first):
+    for n in range(first,617):
+        for d in range(1,min(n,230)):
+            a=table.get((d,n-1),0)
+            b=table.get((d-1,n-1),0)
+            table[d,n]=max(table[d,n],min(1+max(a,b),2+b))
+
+
+def verify():
+    earlier.verify()
+    if weight(500,1345,218)<2**1345:
+        raise ValueError("Block check failed")
+    for d in range(230,730):
+        n=endpoint(d)
+        q=(4*d-n)//3
+        if not (0<q<=d and 4*weight(d,n,q)>2**n):
+            raise ValueError(("tail",d))
+    table={}
+    for n in range(2,617):
+        for d in range(1,min(n,230)):
+            total=comb(n,d)
+            best=total
+            for k in range(1,n+1):
+                no=comb(n-k,d)
+                best=min(best,max(no,total-no))
+                if 2*no<=total:
+                    break
+            table[d,n]=1+(best-1).bit_length()
+    for d,n,h,_ in earlier.ANCHORS:
+        table[d,n]=max(table[d,n],h+1)
+    close_table(table,2)
+    for d,n,h,depth in EXTRA:
+        if table[d,n]<=h:
+            if not earlier.rejects(table,d,n,h,depth):
+                raise ValueError(("step",d,n,h,depth))
+            table[d,n]=h+1
+            close_table(table,n+1)
+    return [(d,n,table[d,n]) for d in range(1,230)
+            for n in range(d+1,endpoint(d)+1) if table[d,n]<n-1]
+
+EXTRA = [
+    (71, 282, 226, 4), (76, 304, 243, 4), (78, 311, 249, 3), (79, 317, 253, 4),
+    (82, 327, 262, 4), (83, 333, 266, 4), (85, 340, 272, 3), (87, 347, 278, 3),
+    (88, 353, 282, 3), (89, 356, 285, 3), (91, 363, 291, 3), (92, 369, 295, 3),
+    (94, 376, 301, 3), (96, 383, 307, 3), (97, 389, 311, 3), (98, 392, 314, 3),
+    (100, 399, 320, 3), (101, 405, 324, 3), (103, 412, 330, 3), (105, 421, 337, 3),
+    (107, 428, 343, 3), (109, 435, 349, 3), (113, 451, 362, 3), (114, 457, 366, 3),
+    (17, 66, 52, 5), (26, 102, 81, 7), (35, 138, 110, 7), (42, 167, 133, 7),
+    (43, 173, 137, 7), (49, 196, 156, 7), (51, 203, 162, 7), (52, 209, 166, 6),
+    (56, 225, 179, 7), (58, 232, 185, 6), (60, 239, 191, 5), (61, 245, 195, 6),
+    (65, 261, 208, 6), (67, 268, 214, 6), (69, 275, 220, 5), (73, 291, 233, 5),
+    (74, 297, 237, 5),
+    (33, 131, 104, 8),
+]
+
+if __name__=="__main__":
+    missing=verify()
+    if missing:
+        raise ValueError(missing)
+    print("Verified the inclusive cutoff 269/100.")
 ```
