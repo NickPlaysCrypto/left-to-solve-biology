@@ -93,25 +93,25 @@ if __name__ == '__main__':
 
 ## Uniform cutoff supplement
 
-For exactly d positives among n samples, with 0 < d < n, every adaptive algorithm needs at least n−1 tests in the worst case whenever 34n < 91d. Testing n−1 singleton samples attains the bound. In particular the inclusive rational cutoff c = 8/3 exceeds the catalog's target of 21/8. The endpoint n/d = 91/34 and the full conjectured cutoff of 3 remain outside this result. This is a computer-assisted consequence of published theorems. Priority is unverified. [Problem](https://lefttosolve.com/biology/p/group-testing-hu-hwang-wang-cutoff)
+For exactly d positives among n samples, with 0 < d < n, every adaptive algorithm needs at least n−1 tests in the worst case whenever 25n < 67d. Testing n−1 singleton samples attains the bound. In particular the inclusive rational cutoff c = 8/3 exceeds the catalog's target of 21/8. The endpoint n/d = 67/25 and the full conjectured cutoff of 3 remain outside this result. This is a computer-assisted consequence of published theorems. Priority is unverified. [Problem](https://lefttosolve.com/biology/p/group-testing-hu-hwang-wang-cutoff)
 
 ### Proof and replay
 
-For d ≥ 193, the theorem of Leu, Lin and Weng applies whenever 16n ≤ 43d. The strict 91/34 range lies inside it since 91·16 < 43·34. For 1 ≤ d ≤ 192 the standalone verifier checks all 30,964 integer pairs d < n with 34n < 91d. Here are the two lower bounds used in the finite calculation. [Leu, Lin and Weng, original result](https://scholars.ncu.edu.tw/zh/publications/note-on-a-conjecture-for-group-testing/) · [Leu 2008, pp. 562–563 and Lemma 2.7](https://doi.org/10.1017/S1446181108000175)
+For d ≥ 193, the theorem of Leu, Lin and Weng applies whenever 16n ≤ 43d. The strict 67/25 range lies inside it since 67·16 < 43·25. For 1 ≤ d ≤ 192 the standalone verifier checks all 31,028 integer pairs d < n with 25n < 67d. Here are the two lower bounds used in the finite calculation. [Leu, Lin and Weng, original result](https://scholars.ncu.edu.tw/zh/publications/note-on-a-conjecture-for-group-testing/) · [Leu 2008, pp. 562–563 and Lemma 2.7](https://doi.org/10.1017/S1446181108000175)
 
 1. Write M(d,n) for the minimum worst-case test count. A singleton first test leaves M(d,n−1) or M(d−1,n−1) tests in the two branches. Both are possible for 0 < d < n. For a first pool of size at least two, Lemma 2.7 of Leu's paper bounds the remaining minimax cost *conditional on a positive answer* below by 1 + M(d−1,n−1). Adding the first test gives a lower bound of 2 + M(d−1,n−1) for this choice. Taking the minimum over the two types of first test therefore gives a valid lower bound. Empty and constant-answer tests can always be discarded. Cases with d=0 or d=n cost zero.
 2. A decision tree with h tests remaining can distinguish at most 2^h consistent positive sets. Consider its first t levels. Every resulting branch must have at most 2^(h−t) consistent sets. Enumerate the possible first pools and check both outcomes, allowing subsequent pools to depend on previous answers. If every possible choice fails on at least one outcome, depth h is impossible. Feasibility of this relaxed leaf-count test makes no claim that the rest of a tree exists. Early-ending branches may be padded with constant tests.
 
 The verifier uses ordinary binomial coefficients for the first split. With a history of tests, a negative answer removes the entire pool from the available items. For each prior positive answer at least one member of that pool must be in the positive set. Inclusion–exclusion counts the surviving d-subsets exactly. Permuting items with identical previous test memberships preserves this count and all future decisions. Enumerating every number of members to take from each such class thus represents every possible next query. Within one class the representative pools are nested, so their negative-answer counts can only decrease. Binary search skips only choices already too large on the negative branch, and the loop stops when the positive branch exceeds capacity.
 
-Starting from elementary first-split capacities, the program propagates lower bounds through the two kinds of first test. When needed it uses depths two through five of the relaxed leaf-count test. The optional cutoff on when to try this expensive step can only discard opportunities to improve a lower bound. Every reported finite case excludes a full tree of depth n−2. A separate implementation using counts of test-membership classes instead of labelled representatives reached the same cutoff. Against full enumeration of all labelled pools on 2–7 samples, all 355 small comparisons agreed, including 138 infeasible prefixes.
+Starting from elementary first-split capacities, the program propagates lower bounds through the two kinds of first test. When needed it uses depths two through eight of the relaxed leaf-count test. The optional cutoff on when to try this expensive step can only discard opportunities to improve a lower bound. Every reported finite case excludes a full tree of depth n−2. A separate implementation using counts of test-membership classes instead of labelled representatives independently excluded depth n−2 on all 31,028 cases in the stated range. Against full enumeration of all labelled pools on 2–7 samples, all 355 small comparisons agreed, including 138 infeasible prefixes.
 
 The numerical target c > 21/8 is already covered by prior literature. Riccio and Colbourn explicitly report their all-d calculation for 251/95 in the closing discussion. The present finite certificate reaches beyond that quoted value and supplies replay code. Lean 4.33.1 separately checked the elementary leaf-count bound on actual finite-set decision trees, the resulting first-pool capacity inequalities, and the arithmetic that combines the finite and large-d results. The large-d theorem, Lemma 2.7, and the connection of the entire Python calculation to the minimax theorem remain outside that Lean verification. [Riccio and Colbourn, p. 673](https://doi.org/10.11650/twjm/1500407300)
 
-Run `python3 verify_cutoff.py` for the standalone verifier. The standard-library replay took about one second on the local Mac.
+Run `python3 verify_cutoff.py` for the standalone verifier. The verifier uses only the Python standard library.
 
 ```python
-"""Standalone replay of the strict 91/34 cutoff, using actual labelled pool masks."""
+"""Standalone replay of the strict 67/25 cutoff, using actual labelled pool masks."""
 from functools import lru_cache
 from itertools import combinations, product
 from math import comb
@@ -223,19 +223,19 @@ def run():
         if h>=2 and choices(n,d)>1<<(h-1):
             # Try cheap checks before deeper ones. Failure of any necessary
             # information-capacity condition eliminates the whole tree.
-            for depth in range(2,min(h,5)+1):
+            for depth in range(2,min(h,8)+1):
                 if not balanced_prefix(n,d,depth,h):
                     return True
         return False
     checked=0
     for d in range(1,193):
-        for n in range(d+1,(91*d-1)//34+1):
+        for n in range(d+1,(67*d-1)//25+1):
             if not ruled_out(d,n,n-2):
                 raise AssertionError((d,n))
             checked+=1
-    print(f'Every one of {checked} finite cases with 34*n < 91*d excludes depth n-2.')
-    assert checked==30964
-    assert 91*16 < 43*34
+    print(f'Every one of {checked} finite cases with 25*n < 67*d excludes depth n-2.')
+    assert checked==31028
+    assert 67*16 < 43*25
 
 if __name__=='__main__':
     run()
